@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="zh-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>台東實彈演練、MQ-9B 交機　台灣今日國防動態</title>
+<meta property="og:title" content="台東實彈演練、MQ-9B 交機　台灣今日國防動態">
+<meta property="og:description" content="陸軍東部實彈演練、空軍接收兩架 MQ-9B，加上高科技出口管制動向。">
+<meta property="og:image" content="https://example.com/og.png">
+<style>
+:root{--bg:#fff;--fg:#222;--muted:#666;--line:#e5e5e5;--fs:18px;--ff:"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif}
+[data-theme=sepia]{--bg:#f4ecd8;--fg:#3b3226;--muted:#7a6a55;--line:#dccfb2}
+[data-theme=dark]{--bg:#121212;--fg:#d8d8d8;--muted:#9a9a9a;--line:#2a2a2a}
+[data-font=serif]{--ff:"Noto Serif TC","Songti TC","PMingLiU",serif}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--fg);font-family:var(--ff);font-size:var(--fs);line-height:1.9;word-break:break-word;transition:background .2s}
+#bar{position:fixed;top:0;left:0;height:3px;width:0;background:#e0653a;z-index:20}
+header.tools{position:sticky;top:0;z-index:10;display:flex;gap:.4rem;justify-content:center;flex-wrap:wrap;padding:.5rem;background:var(--bg);border-bottom:1px solid var(--line)}
+.tools button{font:inherit;font-size:.85rem;min-width:2.6rem;min-height:2.6rem;padding:0 .7rem;color:var(--fg);background:transparent;border:1px solid var(--line);border-radius:8px}
+.tools button[aria-pressed=true]{border-color:#e0653a;color:#e0653a}
+article{max-width:36em;margin:0 auto;padding:1.2rem 1rem 4rem}
+h1{font-size:1.5rem;line-height:1.4;margin:.6rem 0}
+.meta{color:var(--muted);font-size:.8rem;margin-bottom:1.4rem}
+p{margin:0 0 1.2em;text-align:justify}
+h2{font-size:1.15rem;margin:1.8em 0 .5em;padding-left:.6rem;border-left:4px solid #e0653a}
+.note{margin-top:2rem;padding-top:1rem;border-top:1px solid var(--line);color:var(--muted);font-size:.8rem;line-height:1.7}
+@media(min-width:768px){:root{--fs:20px}article{padding-top:2.5rem}h1{font-size:1.9rem}}
+@media(max-width:480px){article{padding:1rem .9rem 4rem}}
+</style>
+</head>
+<body>
+<div id="bar"></div>
+<header class="tools" aria-label="閱讀設定">
+  <button id="dec" aria-label="縮小字級">A−</button>
+  <button id="inc" aria-label="放大字級">A+</button>
+  <button data-t="light">淺色</button>
+  <button data-t="sepia">米色</button>
+  <button data-t="dark">深色</button>
+  <button data-f="sans">黑體</button>
+  <button data-f="serif">宋體</button>
+</header>
+
+<article>
+  <h1>台東實彈演練、MQ-9B 交機　台灣今日國防動態</h1>
+  <div class="meta">2026 年 12 月 8 日 · 國防與科技 · 約 <span id="rt">2</span> 分鐘</div>
+
+  <p>12 月 8 日清晨，陸軍在台東縣進行年度東部實彈演練。演練出動戰車與無人機，目的是檢驗武器系統、射擊程序與指揮管制能力，進一步強化東岸防衛態勢。</p>
+
+  <h2>空軍接收無人機</h2>
+  <p>同一天，空軍在花蓮空軍基地舉行交機儀式，接收兩架美製 MQ-9B SeaGuardian 海上監視偵察無人機。外媒指出，這批裝備進場的背景，是台海周邊軍事緊張持續升高。無人機能長時間在海上巡航，有助於補強台灣東部與周邊海域的偵察能量。</p>
+
+  <h2>高科技出口管制</h2>
+  <p>在科技方面，台灣正在評估擴大先進半導體及其他高科技產品的出口管制。美國近來加強防範受限制的 AI 晶片與運算設備，經由第三國流向中國，台灣若跟進，管制範圍可能延伸到更多供應鏈環節。</p>
+  <p>市場對這類消息相當敏感。12 月 7 日，台股加權指數在輝達表示正檢視部分受管制產品在台出貨後，一度重挫 4.6%，反映台灣科技股對美中科技政策變化的高度連動。</p>
+
+  <h2>觀察重點</h2>
+  <p>把這幾件事放在一起看，可以看到軍事準備與科技管制正同時推進。前者著重實戰訓練與偵察能力，後者則牽涉出口合規與供應鏈風險。接下來要留意的是，政府是否公布具體的管制清單與時程，以及業界如何調整出貨與合規流程。</p>
+
+  <div class="note">本文由 AI 依 2026 年 12 月 8 日公開新聞摘要整理改寫，僅供閱讀排版示範，細節請以原始報導為準。</div>
+</article>
+
+<script>
+(() => {
+  const root = document.documentElement, KEY = "reader-prefs";
+  const p = Object.assign({ fs: 18, theme: "light", font: "sans" }, JSON.parse(localStorage.getItem(KEY) || "{}"));
+  const apply = () => {
+    root.style.setProperty("--fs", p.fs + "px");
+    root.dataset.theme = p.theme;
+    root.dataset.font = p.font;
+    document.querySelectorAll("[data-t]").forEach(b => b.setAttribute("aria-pressed", b.dataset.t === p.theme));
+    document.querySelectorAll("[data-f]").forEach(b => b.setAttribute("aria-pressed", b.dataset.f === p.font));
+    localStorage.setItem(KEY, JSON.stringify(p));
+  };
+  document.getElementById("inc").onclick = () => { p.fs = Math.min(28, p.fs + 1); apply(); };
+  document.getElementById("dec").onclick = () => { p.fs = Math.max(14, p.fs - 1); apply(); };
+  document.querySelectorAll("[data-t]").forEach(b => b.onclick = () => { p.theme = b.dataset.t; apply(); });
+  document.querySelectorAll("[data-f]").forEach(b => b.onclick = () => { p.font = b.dataset.f; apply(); });
+  apply();
+
+  const bar = document.getElementById("bar");
+  addEventListener("scroll", () => {
+    const h = root.scrollHeight - innerHeight;
+    bar.style.width = (h > 0 ? scrollY / h * 100 : 0) + "%";
+  }, { passive: true });
+
+  const chars = document.querySelector("article").innerText.replace(/\s/g, "").length;
+  document.getElementById("rt").textContent = Math.max(1, Math.round(chars / 400));
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,1172 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>飛機駕駛艙遊戲畫面 + 懸浮音樂播放視窗預覽</title>
+  <style>
+    :root {
+      --airline-primary: #1B3B82;
+      --airline-accent: #E63973;
+      --hud-green: #34d399;
+      --hud-cyan: #38bdf8;
+      --hud-amber: #fbbf24;
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      font-family: "Segoe UI", "Microsoft JhengHei", system-ui, sans-serif;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: radial-gradient(circle at 20% 15%, #1e293b 0%, #090d16 70%);
+      color: #f8fafc;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 18px;
+      gap: 14px;
+    }
+
+    .top-bar {
+      width: 100%;
+      max-width: 1040px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    .top-bar h1 {
+      margin: 0;
+      font-size: 18px;
+      font-weight: 700;
+      letter-spacing: 0.3px;
+    }
+
+    .top-bar p {
+      margin: 2px 0 0;
+      font-size: 12px;
+      color: #94a3b8;
+    }
+
+    .top-actions {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .pill-btn {
+      background: rgba(30, 41, 59, 0.9);
+      color: #e2e8f0;
+      border: 1px solid #475569;
+      border-radius: 999px;
+      padding: 6px 12px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .pill-btn:hover {
+      border-color: #94a3b8;
+      background: #334155;
+    }
+
+    .pill-btn.active {
+      background: var(--airline-primary);
+      border-color: var(--airline-accent);
+      color: #fff;
+    }
+
+    /* Phone Bezel */
+    .phone-frame {
+      width: 100%;
+      max-width: 1020px;
+      aspect-ratio: 19.5 / 9.5;
+      min-height: 460px;
+      background: #020617;
+      border: 10px solid #1e293b;
+      border-radius: 34px;
+      box-shadow: 0 28px 70px rgba(0, 0, 0, 0.75), inset 0 0 0 2px #334155;
+      position: relative;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .phone-frame.portrait {
+      max-width: 410px;
+      aspect-ratio: 9 / 19;
+      min-height: 700px;
+    }
+
+    /* Android Status Bar */
+    .android-status {
+      height: 26px;
+      background: rgba(2, 6, 23, 0.85);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 0 18px;
+      font-size: 11px;
+      color: #cbd5e1;
+      z-index: 5;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+    }
+
+    /* Cockpit Game Viewport */
+    .game-viewport {
+      position: relative;
+      flex: 1;
+      overflow: hidden;
+      background: #0f172a;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* Windshield Sky & Horizon */
+    .windshield {
+      position: relative;
+      flex: 1.15;
+      background: linear-gradient(180deg, #072247 0%, #1d6fa5 52%, #7dd3fc 78%, #1e293b 78.5%, #0b1120 100%);
+      overflow: hidden;
+    }
+
+    .windshield.night-mode {
+      background: linear-gradient(180deg, #020617 0%, #0f172a 55%, #1e3a5f 78%, #090d16 78.5%, #020617 100%);
+    }
+
+    .windshield-frame {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      border-bottom: 6px solid #1e293b;
+      box-shadow: inset 0 0 40px rgba(0, 0, 0, 0.55);
+    }
+
+    .windshield-pillar {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      left: 50%;
+      width: 14px;
+      transform: translateX(-50%);
+      background: linear-gradient(90deg, #0f172a, #334155, #0f172a);
+      opacity: 0.9;
+      pointer-events: none;
+    }
+
+    .cloud {
+      position: absolute;
+      background: rgba(255, 255, 255, 0.28);
+      border-radius: 999px;
+      filter: blur(2px);
+      animation: drift linear infinite;
+    }
+
+    @keyframes drift {
+      from { transform: translateX(1100px); }
+      to { transform: translateX(-260px); }
+    }
+
+    /* Runway / Ground perspective lines */
+    .ground-grid {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      height: 21.5%;
+      background:
+        linear-gradient(90deg, transparent 49.4%, rgba(250, 204, 21, 0.45) 49.8%, rgba(250, 204, 21, 0.45) 50.2%, transparent 50.6%),
+        repeating-linear-gradient(180deg, rgba(148, 163, 184, 0.14) 0px, rgba(148, 163, 184, 0.14) 2px, transparent 2px, transparent 16px);
+      pointer-events: none;
+    }
+
+    /* Top Flight HUD Overlay inside Game */
+    .game-hud-top {
+      position: absolute;
+      top: 10px;
+      left: 14px;
+      right: 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      pointer-events: none;
+      font-family: Consolas, monospace;
+      font-size: 12px;
+      text-shadow: 0 1px 4px rgba(0, 0, 0, 0.9);
+    }
+
+    .hud-chip {
+      background: rgba(2, 6, 23, 0.55);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      border-radius: 8px;
+      padding: 5px 10px;
+      color: #e0f2fe;
+    }
+
+    /* Cockpit Instrument Dashboard */
+    .cockpit-panel {
+      flex: 1;
+      background: linear-gradient(180deg, #1e293b 0%, #0f172a 100%);
+      border-top: 3px solid #334155;
+      padding: 10px 14px;
+      display: grid;
+      grid-template-columns: 1.1fr 1.2fr 1.1fr 0.9fr;
+      gap: 10px;
+      align-items: stretch;
+    }
+
+    .phone-frame.portrait .cockpit-panel {
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    .mfd {
+      background: #020617;
+      border: 2px solid #334155;
+      border-radius: 10px;
+      padding: 8px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .mfd-title {
+      font-size: 10px;
+      color: #64748b;
+      font-family: Consolas, monospace;
+      display: flex;
+      justify-content: space-between;
+    }
+
+    /* PFD Artificial Horizon */
+    .pfd-horizon {
+      flex: 1;
+      margin: 6px 0;
+      border-radius: 6px;
+      position: relative;
+      overflow: hidden;
+      border: 1px solid #1e293b;
+      background: linear-gradient(180deg, #0284c7 0%, #0284c7 50%, #78350f 50%, #451a03 100%);
+    }
+
+    .pfd-pitch {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      transition: transform 0.25s ease;
+    }
+
+    .pitch-line {
+      width: 44px;
+      height: 1.5px;
+      background: rgba(255, 255, 255, 0.8);
+    }
+
+    .aircraft-symbol {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      width: 34px;
+      height: 4px;
+      background: #fbbf24;
+      transform: translate(-50%, -50%);
+      box-shadow: 0 0 6px rgba(251, 191, 36, 0.8);
+    }
+
+    .pfd-readouts {
+      display: flex;
+      justify-content: space-between;
+      font-family: Consolas, monospace;
+      font-size: 12px;
+      color: var(--hud-green);
+    }
+
+    /* ND Compass / Route */
+    .nd-screen {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+    }
+
+    .nd-arc {
+      width: 112px;
+      height: 112px;
+      border-radius: 50%;
+      border: 2px dashed rgba(56, 189, 248, 0.5);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+    }
+
+    .nd-route {
+      width: 2px;
+      height: 70px;
+      background: #e879f9;
+      transform: rotate(-18deg);
+    }
+
+    /* Engine & Controls */
+    .engine-row {
+      display: flex;
+      justify-content: space-around;
+      align-items: center;
+      flex: 1;
+    }
+
+    .gauge {
+      width: 58px;
+      height: 58px;
+      border-radius: 50%;
+      border: 3px solid #334155;
+      border-top-color: var(--hud-green);
+      border-right-color: var(--hud-green);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      font-family: Consolas, monospace;
+      font-size: 11px;
+    }
+
+    .sim-controls {
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 6px;
+      background: #0b1120;
+      border: 1px solid #334155;
+      border-radius: 10px;
+      padding: 8px;
+    }
+
+    .sim-controls label {
+      font-size: 11px;
+      color: #94a3b8;
+      display: flex;
+      justify-content: space-between;
+    }
+
+    .sim-controls input[type="range"] {
+      width: 100%;
+      margin: 0;
+    }
+
+    .switch-row {
+      display: flex;
+      gap: 6px;
+    }
+
+    .mini-btn {
+      flex: 1;
+      background: #1e293b;
+      color: #e2e8f0;
+      border: 1px solid #475569;
+      border-radius: 6px;
+      padding: 5px 4px;
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .mini-btn.on {
+      background: #047857;
+      border-color: #34d399;
+      color: #fff;
+    }
+
+    /* Android Bottom Navigation Bar */
+    .android-nav {
+      height: 28px;
+      background: #020617;
+      display: flex;
+      justify-content: space-around;
+      align-items: center;
+      border-top: 1px solid rgba(255, 255, 255, 0.08);
+      z-index: 5;
+    }
+
+    .nav-shape {
+      width: 12px;
+      height: 12px;
+      border: 1.5px solid #94a3b8;
+    }
+    .nav-circle { border-radius: 50%; }
+    .nav-tri {
+      width: 0; height: 0;
+      border-left: 7px solid transparent;
+      border-right: 7px solid transparent;
+      border-bottom: 11px solid #94a3b8;
+      border-top: 0;
+    }
+
+    /* ============================================================
+       FLOATING MUSIC OVERLAY WINDOW (Inspired by phone_app_mod.jpg)
+       ============================================================ */
+    .floating-player {
+      position: absolute;
+      left: 56%;
+      top: 18%;
+      width: 300px;
+      background: rgba(45, 62, 74, 0.86);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      border-radius: 18px;
+      box-shadow: 0 14px 34px rgba(0, 0, 0, 0.55);
+      padding: 10px 12px 11px;
+      z-index: 30;
+      color: #ffffff;
+      cursor: grab;
+      touch-action: none;
+      transition: width 0.2s ease, opacity 0.2s ease;
+    }
+
+    .phone-frame.portrait .floating-player {
+      left: 16%;
+      top: 22%;
+      width: 282px;
+    }
+
+    .floating-player:active {
+      cursor: grabbing;
+    }
+
+    .floating-player.expanded-panel {
+      width: 334px;
+    }
+
+    .fp-top-grid {
+      display: grid;
+      grid-template-columns: 1fr 1.25fr;
+      gap: 8px;
+      position: relative;
+    }
+
+    .fp-art-left {
+      height: 76px;
+      border-radius: 10px;
+      background: linear-gradient(135deg, var(--airline-primary) 0%, #0f172a 100%);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      padding: 8px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .fp-art-right {
+      height: 76px;
+      border-radius: 10px;
+      background: linear-gradient(135deg, #0c4a6e 0%, #1e3a8a 60%, #0f172a 100%);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      position: relative;
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .fp-icon-btn {
+      width: 26px;
+      height: 26px;
+      border-radius: 50%;
+      border: none;
+      background: rgba(15, 23, 42, 0.45);
+      color: #fff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      font-size: 14px;
+      z-index: 2;
+      transition: background 0.15s;
+    }
+
+    .fp-icon-btn:hover {
+      background: rgba(15, 23, 42, 0.8);
+    }
+
+    .fp-gear {
+      position: absolute;
+      top: 6px;
+      left: 6px;
+    }
+
+    .fp-close {
+      position: absolute;
+      top: 6px;
+      right: 6px;
+    }
+
+    .fp-expand {
+      position: absolute;
+      bottom: 6px;
+      left: 6px;
+      border-radius: 6px;
+    }
+
+    /* Equalizer bars inside right visual */
+    .eq-bars {
+      display: flex;
+      align-items: flex-end;
+      gap: 4px;
+      height: 30px;
+    }
+
+    .eq-bar {
+      width: 5px;
+      height: 8px;
+      border-radius: 3px;
+      background: #7dd3fc;
+      transition: height 0.12s ease;
+    }
+
+    .fp-meta {
+      margin-top: 8px;
+      text-align: center;
+    }
+
+    .fp-artist {
+      font-size: 11px;
+      color: #cbd5e1;
+      font-weight: 600;
+    }
+
+    .fp-title {
+      font-size: 13px;
+      font-weight: 700;
+      color: #ffffff;
+      margin-top: 2px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .fp-progress-wrap {
+      margin-top: 6px;
+      height: 3px;
+      background: rgba(255, 255, 255, 0.18);
+      border-radius: 999px;
+      overflow: hidden;
+    }
+
+    .fp-progress-bar {
+      height: 100%;
+      width: 0%;
+      background: var(--airline-accent);
+      transition: width 0.15s linear;
+    }
+
+    /* Bottom transport bar matching reference image */
+    .fp-controls {
+      margin-top: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: space-around;
+      padding: 0 8px;
+    }
+
+    .ctrl-btn {
+      background: transparent;
+      border: none;
+      color: #ffffff;
+      font-size: 18px;
+      cursor: pointer;
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: background 0.15s;
+    }
+
+    .ctrl-btn:hover {
+      background: rgba(255, 255, 255, 0.14);
+    }
+
+    .ctrl-btn.play-main {
+      background: rgba(255, 255, 255, 0.18);
+      font-size: 19px;
+    }
+
+    /* Track switcher drawer (visible when expanded or clicking gear) */
+    .fp-drawer {
+      margin-top: 8px;
+      padding-top: 8px;
+      border-top: 1px solid rgba(255, 255, 255, 0.16);
+      display: none;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .fp-drawer.open {
+      display: flex;
+    }
+
+    .track-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 6px 8px;
+      border-radius: 8px;
+      background: rgba(15, 23, 42, 0.45);
+      cursor: pointer;
+      font-size: 12px;
+      border: 1px solid transparent;
+    }
+
+    .track-row:hover {
+      background: rgba(15, 23, 42, 0.72);
+    }
+
+    .track-row.active {
+      border-color: var(--airline-accent);
+      background: rgba(27, 59, 130, 0.65);
+    }
+
+    /* Minimized Floating Bubble */
+    .floating-bubble {
+      position: absolute;
+      right: 22px;
+      top: 64px;
+      background: var(--airline-primary);
+      border: 2px solid rgba(255, 255, 255, 0.4);
+      border-radius: 999px;
+      padding: 8px 14px;
+      color: #fff;
+      font-size: 12px;
+      font-weight: 700;
+      display: none;
+      align-items: center;
+      gap: 8px;
+      cursor: pointer;
+      z-index: 30;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+    }
+
+    .floating-bubble.visible {
+      display: flex;
+    }
+
+    .pulse-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #4ade80;
+      animation: pulse 1.2s infinite;
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.4; transform: scale(0.8); }
+    }
+  </style>
+</head>
+<body>
+
+  <div class="top-bar">
+    <div>
+      <h1>飛機駕駛艙遊戲畫面 + 音樂播放漂浮視窗預覽</h1>
+      <p>參考 <code>phone_app_mod.jpg</code> 懸浮卡片樣式：可拖曳移動、展開選單、收合膠囊，並即時播放 3 首不同風格音樂。</p>
+    </div>
+    <div class="top-actions">
+      <button class="pill-btn active" id="btnLandscape" onclick="setOrientation('landscape')">橫向駕駛艙 (遊戲模式)</button>
+      <button class="pill-btn" id="btnPortrait" onclick="setOrientation('portrait')">直向手機畫面</button>
+      <button class="pill-btn" id="btnDayNight" onclick="toggleNight()">切換日/夜航</button>
+    </div>
+  </div>
+
+  <!-- Phone Mockup -->
+  <div class="phone-frame" id="phoneFrame">
+    <div class="android-status">
+      <span>16:00 • FlightSim RFS / Infinite Flight</span>
+      <span>5G  94% 🔋</span>
+    </div>
+
+    <div class="game-viewport" id="gameViewport">
+      <!-- Outside Cockpit Windshield -->
+      <div class="windshield" id="windshield">
+        <div class="cloud" style="width:140px;height:36px;top:24%;animation-duration:18s;"></div>
+        <div class="cloud" style="width:190px;height:44px;top:40%;animation-duration:26s;animation-delay:-9s;"></div>
+        <div class="cloud" style="width:110px;height:28px;top:16%;animation-duration:15s;animation-delay:-4s;"></div>
+        <div class="ground-grid"></div>
+        <div class="windshield-pillar"></div>
+        <div class="windshield-frame"></div>
+
+        <div class="game-hud-top">
+          <div class="hud-chip" id="hudLeft">CAL 821 • TPE → NRT | IAS 285 KT</div>
+          <div class="hud-chip" id="hudRight">ALT 24,500 FT | HDG 062°</div>
+        </div>
+      </div>
+
+      <!-- Cockpit Instrument Panel -->
+      <div class="cockpit-panel">
+        <!-- PFD -->
+        <div class="mfd">
+          <div class="mfd-title"><span>PFD</span><span>FMA: A/THR</span></div>
+          <div class="pfd-horizon">
+            <div class="pfd-pitch" id="pfdPitch">
+              <div class="pitch-line" style="width:26px;"></div>
+              <div class="pitch-line" style="width:46px;"></div>
+              <div class="pitch-line" style="width:26px;"></div>
+            </div>
+            <div class="aircraft-symbol"></div>
+          </div>
+          <div class="pfd-readouts">
+            <span id="pfdSpd">285 KT</span>
+            <span id="pfdAlt">24,500 FT</span>
+          </div>
+        </div>
+
+        <!-- ND -->
+        <div class="mfd">
+          <div class="mfd-title"><span>ND / MAP</span><span>RNG 40NM</span></div>
+          <div class="nd-screen">
+            <div class="nd-arc">
+              <div class="nd-route"></div>
+            </div>
+          </div>
+          <div class="pfd-readouts" style="color:#38bdf8;">
+            <span>HDG 062°</span>
+            <span>GS 438 KT</span>
+          </div>
+        </div>
+
+        <!-- Engine ECAM -->
+        <div class="mfd">
+          <div class="mfd-title"><span>ENG / ECAM</span><span>CRZ</span></div>
+          <div class="engine-row">
+            <div class="gauge">
+              <strong id="n1Left">86%</strong>
+              <span style="font-size:9px;color:#94a3b8;">ENG 1</span>
+            </div>
+            <div class="gauge">
+              <strong id="n1Right">86%</strong>
+              <span style="font-size:9px;color:#94a3b8;">ENG 2</span>
+            </div>
+          </div>
+          <div class="pfd-readouts" style="color:#fbbf24;">
+            <span>FLAP: UP</span>
+            <span>GEAR: UP</span>
+          </div>
+        </div>
+
+        <!-- Interactive Flight Controls -->
+        <div class="sim-controls">
+          <label><span>油門 THR</span><span id="thrVal">86%</span></label>
+          <input type="range" id="thrSlider" min="20" max="100" value="86" oninput="updateFlightSim()" />
+
+          <label><span>高度 ALT</span><span id="altSimVal">24,500 ft</span></label>
+          <input type="range" id="altSimSlider" min="0" max="40000" step="500" value="24500" oninput="updateFlightSim()" />
+
+          <div class="switch-row">
+            <button class="mini-btn on" id="apBtn" onclick="toggleBtn(this)">A/P ON</button>
+            <button class="mini-btn" id="gearBtn" onclick="toggleGear(this)">GEAR UP</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- ====================================================
+           FLOATING MUSIC PLAYER OVERLAY (Reference: phone_app_mod.jpg)
+           ==================================================== -->
+      <div class="floating-player" id="floatingPlayer">
+        <div class="fp-top-grid">
+          <!-- Left Cover Card + Settings Gear -->
+          <div class="fp-art-left">
+            <button class="fp-icon-btn fp-gear" title="切換曲目與設定" onclick="toggleDrawer(event)">⚙</button>
+            <div style="text-align:right;font-size:10px;opacity:0.85;" id="fpAirlineBadge">CAL</div>
+            <div>
+              <div style="font-size:10px;color:#cbd5e1;">客艙音樂</div>
+              <div style="font-size:12px;font-weight:700;" id="fpTrackBadge">TRACK 1/3</div>
+            </div>
+          </div>
+
+          <!-- Right Visual Window + Expand + Close -->
+          <div class="fp-art-right">
+            <button class="fp-icon-btn fp-close" title="縮小成懸浮球" onclick="minimizeOverlay(event)">✕</button>
+            <button class="fp-icon-btn fp-expand" title="展開/收合音樂清單" onclick="toggleDrawer(event)">⛶</button>
+            <div class="eq-bars" id="eqBars">
+              <div class="eq-bar"></div>
+              <div class="eq-bar"></div>
+              <div class="eq-bar"></div>
+              <div class="eq-bar"></div>
+              <div class="eq-bar"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="fp-meta">
+          <div class="fp-artist" id="fpArtist">華航客艙音樂 • Track 1</div>
+          <div class="fp-title" id="fpTitle">01. 登機迎賓輕音樂 (溫柔鋼琴)</div>
+        </div>
+
+        <div class="fp-progress-wrap">
+          <div class="fp-progress-bar" id="fpProgressBar"></div>
+        </div>
+
+        <!-- Bottom Controls: Headphones / Prev / Play-Pause / Next -->
+        <div class="fp-controls">
+          <button class="ctrl-btn" title="上一首 / 展開清單" onclick="prevTrack(event)">🎧</button>
+          <button class="ctrl-btn play-main" id="playPauseBtn" title="播放 / 暫停" onclick="togglePlay(event)">▶</button>
+          <button class="ctrl-btn" title="下一首音樂" onclick="nextTrack(event)">⏭</button>
+        </div>
+
+        <!-- Expandable 3-Track Selector Drawer -->
+        <div class="fp-drawer" id="fpDrawer">
+          <div style="font-size:11px;color:#cbd5e1;display:flex;justify-content:space-between;">
+            <span>選擇要播放的三種音樂：</span>
+            <span id="volumeLabel">音量 75%</span>
+          </div>
+          <div id="trackList"></div>
+        </div>
+      </div>
+
+      <!-- Minimized Floating Bubble -->
+      <div class="floating-bubble" id="floatingBubble" onclick="restoreOverlay()">
+        <span class="pulse-dot" id="bubbleDot" style="display:none;"></span>
+        <span>🎵</span>
+        <span id="bubbleText">客艙音樂懸浮窗</span>
+      </div>
+    </div>
+
+    <div class="android-nav">
+      <div class="nav-tri" style="transform:rotate(-90deg);"></div>
+      <div class="nav-shape nav-circle"></div>
+      <div class="nav-shape"></div>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================
+    // 3 Distinct Synthesized Cabin Music Tracks (Web Audio API)
+    // =========================================================
+    const TRACKS = [
+      {
+        id: 0,
+        airline: "華航客艙音樂 • Boarding",
+        title: "01. 登機迎賓輕音樂 (溫暖鋼琴)",
+        short: "登機鋼琴",
+        bpm: 76,
+        wave: "triangle",
+        chords: [
+          [261.63, 329.63, 392.00, 493.88], // Cmaj7
+          [220.00, 261.63, 329.63, 392.00], // Am7
+          [174.61, 220.00, 261.63, 329.63], // Fmaj7
+          [196.00, 246.94, 293.66, 329.63]  // G6
+        ],
+        melody: [523.25, 659.25, 587.33, 523.25, 440.00, 523.25, 392.00, 493.88],
+        color: "#1B3B82",
+        accent: "#E63973"
+      },
+      {
+        id: 1,
+        airline: "星宇高空氛圍 • Cruise FL350",
+        title: "02. 雲端巡航舒緩音景 (空靈風鈴)",
+        short: "雲端風鈴",
+        bpm: 64,
+        wave: "sine",
+        chords: [
+          [293.66, 369.99, 440.00, 554.37], // Dmaj7
+          [246.94, 293.66, 369.99, 440.00], // Bm7
+          [196.00, 246.94, 293.66, 369.99], // Gmaj7
+          [220.00, 277.18, 329.63, 392.00]  // A7
+        ],
+        melody: [739.99, 880.00, 659.25, 587.33, 739.99, 987.77, 880.00, 659.25],
+        color: "#2B241D",
+        accent: "#C59B5F"
+      },
+      {
+        id: 2,
+        airline: "長榮夜間航線 • Night Approach",
+        title: "03. 夜間進場爵士微醺 (柔順電鋼琴)",
+        short: "夜航爵士",
+        bpm: 88,
+        wave: "sine",
+        chords: [
+          [293.66, 349.23, 440.00, 523.25], // Dm7
+          [196.00, 246.94, 329.63, 349.23], // G13
+          [261.63, 329.63, 392.00, 493.88], // Cmaj7
+          [220.00, 277.18, 349.23, 392.00]  // A7alt
+        ],
+        melody: [587.33, 523.25, 493.88, 440.00, 392.00, 440.00, 523.25, 659.25],
+        color: "#006A3E",
+        accent: "#FF7A00"
+      }
+    ];
+
+    let audioCtx = null;
+    let currentTrackIdx = 0;
+    let isPlaying = false;
+    let stepTimer = null;
+    let stepIndex = 0;
+    let progressPct = 0;
+
+    function ensureAudioCtx() {
+      if (!audioCtx) {
+        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      }
+      if (audioCtx.state === "suspended") {
+        audioCtx.resume();
+      }
+    }
+
+    function playNote(freq, duration, type, gainPeak) {
+      if (!audioCtx) return;
+      const now = audioCtx.currentTime;
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, now);
+
+      gain.gain.setValueAtTime(0.001, now);
+      gain.gain.exponentialRampToValueAtTime(gainPeak, now + 0.04);
+      gain.gain.exponentialRampToValueAtTime(0.0008, now + duration);
+
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start(now);
+      osc.stop(now + duration + 0.02);
+    }
+
+    function tickMusic() {
+      const track = TRACKS[currentTrackIdx];
+      const chordIdx = Math.floor(stepIndex / 4) % track.chords.length;
+      const chord = track.chords[chordIdx];
+
+      // Play warm chord pad on beat 0 of each bar
+      if (stepIndex % 4 === 0) {
+        chord.forEach(freq => playNote(freq, 1.8, track.wave, 0.035));
+      }
+
+      // Play gentle arpeggio / melody note
+      const melodyFreq = track.melody[stepIndex % track.melody.length];
+      const melodyWave = currentTrackIdx === 1 ? "sine" : "triangle";
+      playNote(melodyFreq, 0.65, melodyWave, 0.055);
+
+      // Night jazz soft bass pulse
+      if (currentTrackIdx === 2 && stepIndex % 2 === 0) {
+        playNote(chord[0] / 2, 0.45, "triangle", 0.06);
+      }
+
+      stepIndex++;
+      progressPct = (progressPct + 6.25) % 100;
+      document.getElementById("fpProgressBar").style.width = `${progressPct}%`;
+      animateEqualizer();
+    }
+
+    function animateEqualizer() {
+      const bars = document.querySelectorAll(".eq-bar");
+      bars.forEach((bar, i) => {
+        if (!isPlaying) {
+          bar.style.height = "6px";
+        } else {
+          const h = 8 + Math.floor(Math.random() * 24);
+          bar.style.height = `${h}px`;
+        }
+      });
+    }
+
+    function startPlayback() {
+      ensureAudioCtx();
+      stopLoopOnly();
+      isPlaying = true;
+      const track = TRACKS[currentTrackIdx];
+      const stepMs = Math.round((60 / track.bpm) * 500);
+      tickMusic();
+      stepTimer = setInterval(tickMusic, stepMs);
+      renderPlayerUI();
+    }
+
+    function stopLoopOnly() {
+      if (stepTimer) {
+        clearInterval(stepTimer);
+        stepTimer = null;
+      }
+    }
+
+    function pausePlayback() {
+      stopLoopOnly();
+      isPlaying = false;
+      animateEqualizer();
+      renderPlayerUI();
+    }
+
+    function togglePlay(e) {
+      if (e) e.stopPropagation();
+      if (isPlaying) pausePlayback();
+      else startPlayback();
+    }
+
+    function selectTrack(idx, autoPlay = true) {
+      currentTrackIdx = (idx + TRACKS.length) % TRACKS.length;
+      stepIndex = 0;
+      progressPct = 0;
+      if (autoPlay) startPlayback();
+      else renderPlayerUI();
+    }
+
+    function nextTrack(e) {
+      if (e) e.stopPropagation();
+      selectTrack(currentTrackIdx + 1, true);
+    }
+
+    function prevTrack(e) {
+      if (e) e.stopPropagation();
+      selectTrack(currentTrackIdx - 1, true);
+    }
+
+    function toggleDrawer(e) {
+      if (e) e.stopPropagation();
+      const drawer = document.getElementById("fpDrawer");
+      const card = document.getElementById("floatingPlayer");
+      drawer.classList.toggle("open");
+      card.classList.toggle("expanded-panel");
+    }
+
+    function minimizeOverlay(e) {
+      if (e) e.stopPropagation();
+      document.getElementById("floatingPlayer").style.display = "none";
+      document.getElementById("floatingBubble").classList.add("visible");
+    }
+
+    function restoreOverlay() {
+      document.getElementById("floatingPlayer").style.display = "block";
+      document.getElementById("floatingBubble").classList.remove("visible");
+    }
+
+    function renderPlayerUI() {
+      const track = TRACKS[currentTrackIdx];
+      document.documentElement.style.setProperty("--airline-primary", track.color);
+      document.documentElement.style.setProperty("--airline-accent", track.accent);
+
+      document.getElementById("fpArtist").textContent = track.airline;
+      document.getElementById("fpTitle").textContent = track.title;
+      document.getElementById("fpTrackBadge").textContent = `TRACK ${currentTrackIdx + 1}/3`;
+      document.getElementById("fpAirlineBadge").textContent = ["CAL", "SJX", "EVA"][currentTrackIdx];
+      document.getElementById("playPauseBtn").textContent = isPlaying ? "⏸" : "▶";
+      document.getElementById("bubbleDot").style.display = isPlaying ? "inline-block" : "none";
+      document.getElementById("bubbleText").textContent = isPlaying ? track.short : "客艙音樂懸浮窗";
+
+      document.getElementById("trackList").innerHTML = TRACKS.map((t, idx) => `
+        <div class="track-row ${idx === currentTrackIdx ? "active" : ""}" onclick="selectTrack(${idx}, true)">
+          <span>${t.title}</span>
+          <span>${idx === currentTrackIdx && isPlaying ? "🔊 播放中" : "▶ 播放"}</span>
+        </div>
+      `).join("");
+    }
+
+    // =========================================================
+    // Draggable Floating Overlay (Mouse + Touch Pointer Events)
+    // =========================================================
+    (function enableDragging() {
+      const overlay = document.getElementById("floatingPlayer");
+      const viewport = document.getElementById("gameViewport");
+      let dragging = false;
+      let startX = 0, startY = 0, origLeft = 0, origTop = 0;
+
+      overlay.addEventListener("pointerdown", (e) => {
+        if (e.target.closest("button") || e.target.closest(".track-row")) return;
+        dragging = true;
+        overlay.setPointerCapture(e.pointerId);
+        startX = e.clientX;
+        startY = e.clientY;
+        origLeft = overlay.offsetLeft;
+        origTop = overlay.offsetTop;
+      });
+
+      overlay.addEventListener("pointermove", (e) => {
+        if (!dragging) return;
+        const maxLeft = viewport.clientWidth - overlay.offsetWidth;
+        const maxTop = viewport.clientHeight - overlay.offsetHeight;
+        const nextLeft = Math.max(4, Math.min(maxLeft - 4, origLeft + (e.clientX - startX)));
+        const nextTop = Math.max(4, Math.min(maxTop - 4, origTop + (e.clientY - startY)));
+        overlay.style.left = `${nextLeft}px`;
+        overlay.style.top = `${nextTop}px`;
+      });
+
+      overlay.addEventListener("pointerup", () => { dragging = false; });
+      overlay.addEventListener("pointercancel", () => { dragging = false; });
+    })();
+
+    // =========================================================
+    // Flight Cockpit Controls Simulation
+    // =========================================================
+    function updateFlightSim() {
+      const thr = Number(document.getElementById("thrSlider").value);
+      const alt = Number(document.getElementById("altSimSlider").value);
+      const spd = Math.round(135 + thr * 2.1);
+
+      document.getElementById("thrVal").textContent = `${thr}%`;
+      document.getElementById("n1Left").textContent = `${thr}%`;
+      document.getElementById("n1Right").textContent = `${thr}%`;
+      document.getElementById("altSimVal").textContent = `${alt.toLocaleString()} ft`;
+      document.getElementById("pfdAlt").textContent = `${alt.toLocaleString()} FT`;
+      document.getElementById("pfdSpd").textContent = `${spd} KT`;
+      document.getElementById("hudLeft").textContent = `CAL 821 • TPE → NRT | IAS ${spd} KT`;
+      document.getElementById("hudRight").textContent = `ALT ${alt.toLocaleString()} FT | HDG 062°`;
+
+      // Subtle pitch visual response to throttle
+      const pitchOffset = Math.round((86 - thr) * 0.25);
+      document.getElementById("pfdPitch").style.transform = `translateY(${pitchOffset}px)`;
+    }
+
+    function toggleBtn(btn) {
+      btn.classList.toggle("on");
+      btn.textContent = btn.classList.contains("on") ? "A/P ON" : "A/P OFF";
+    }
+
+    function toggleGear(btn) {
+      btn.classList.toggle("on");
+      btn.textContent = btn.classList.contains("on") ? "GEAR DN" : "GEAR UP";
+    }
+
+    function setOrientation(mode) {
+      const frame = document.getElementById("phoneFrame");
+      const btnL = document.getElementById("btnLandscape");
+      const btnP = document.getElementById("btnPortrait");
+      const overlay = document.getElementById("floatingPlayer");
+
+      if (mode === "portrait") {
+        frame.classList.add("portrait");
+        btnP.classList.add("active");
+        btnL.classList.remove("active");
+        overlay.style.left = "14%";
+        overlay.style.top = "20%";
+      } else {
+        frame.classList.remove("portrait");
+        btnL.classList.add("active");
+        btnP.classList.remove("active");
+        overlay.style.left = "56%";
+        overlay.style.top = "18%";
+      }
+    }
+
+    function toggleNight() {
+      document.getElementById("windshield").classList.toggle("night-mode");
+    }
+
+    renderPlayerUI();
+    updateFlightSim();
+  </script>
+</body>
+</html>

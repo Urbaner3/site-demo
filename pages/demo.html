@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>示範專案 · site-demo</title>
+  <link rel="stylesheet" href="../assets/css/style.css">
+</head>
+<body>
+  <header class="site-header">
+    <h1><a href="../">site-demo</a></h1>
+    <p>示範專案</p>
+  </header>
+
+  <main>
+    <p class="breadcrumb"><a href="../">← 回首頁</a></p>
+    <h2 id="demo-title">載入中…</h2>
+    <ul id="demo-list" class="data-list" aria-live="polite"></ul>
+  </main>
+
+  <script type="module">
+    import { fetchJSON, showError } from "../assets/js/site.js";
+
+    const title = document.querySelector("#demo-title");
+    const list = document.querySelector("#demo-list");
+
+    try {
+      const data = await fetchJSON("../data/demo.json");
+      title.textContent = data.title;
+
+      list.replaceChildren(
+        ...data.items.map((item) => {
+          const li = document.createElement("li");
+          const label = document.createElement("strong");
+          label.textContent = item.label;
+          li.append(label, document.createTextNode("："), item.value);
+          return li;
+        })
+      );
+    } catch (error) {
+      title.textContent = "示範專案";
+      showError(list.parentElement, error.message);
+      list.remove();
+    }
+  </script>
+</body>
+</html>

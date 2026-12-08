@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>site-demo</title>
+  <link rel="stylesheet" href="assets/css/style.css">
+</head>
+<body>
+  <header class="site-header">
+    <h1><a href="./">site-demo</a></h1>
+    <p>以單一資料夾管理多個專案的靜態網站</p>
+  </header>
+
+  <main>
+    <h2>專案列表</h2>
+    <div id="project-list" class="project-grid" aria-live="polite">
+      <p class="loading">載入中…</p>
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <p>© <span id="year"></span> site-demo</p>
+  </footer>
+
+  <script type="module" src="assets/js/index.js"></script>
+</body>
+</html>

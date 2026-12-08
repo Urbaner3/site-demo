@@ -1,0 +1,9 @@
+{
+  "title": "示範專案",
+  "items": [
+    { "label": "共用樣式", "value": "assets/css/style.css" },
+    { "label": "共用腳本", "value": "assets/js/site.js" },
+    { "label": "專案登記表", "value": "data/projects.json" },
+    { "label": "本頁資料", "value": "data/demo.json" }
+  ]
+}

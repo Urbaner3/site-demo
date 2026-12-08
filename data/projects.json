@@ -1,0 +1,30 @@
+[
+  {
+    "name": "demo",
+    "title": "示範專案",
+    "description": "展示共用樣式、共用腳本與 JSON 資料庫的最小範例。",
+    "path": "pages/demo.html",
+    "created": "2026-12-08"
+  },
+  {
+    "name": "cockpit-overlay-player",
+    "title": "駕駛艙懸浮音樂播放器",
+    "description": "浮動音樂視窗呈現，手機飛機控制畫面背景。",
+    "path": "pages/cockpit-overlay-player.html",
+    "created": "2026-12-08"
+  },
+  {
+    "name": "rule-simulator",
+    "title": "高度與音檔命名規則模擬器",
+    "description": "二、目前高度設計機制，與音樂命名規則設計，簡單系統討論頁面。",
+    "path": "pages/rule-simulator.html",
+    "created": "2026-12-08"
+  },
+  {
+    "name": "render",
+    "title": "三色閱讀器面板",
+    "description": "三色閱讀器面板，頂端有放大縮小按鈕，可以切換顏色介面。",
+    "path": "pages/render.html",
+    "created": "2026-12-08"
+  }
+]

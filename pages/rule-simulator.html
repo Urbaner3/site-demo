@@ -1,0 +1,349 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>模擬飛行客艙語音助手 — Phase 1 高度與音檔規則模擬器</title>
+  <style>
+    :root {
+      --primary: #1B3B82;
+      --accent: #E63973;
+      --bg: #0f172a;
+      --card: #1e293b;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+    }
+    * { box-sizing: border-box; font-family: "Segoe UI", "Microsoft JhengHei", sans-serif; }
+    body { margin: 0; background: var(--bg); color: var(--text); padding: 20px; }
+    .container { max-width: 1200px; margin: 0 auto; display: grid; grid-template-columns: 1.2fr 1fr; gap: 18px; }
+    @media (max-width: 920px) { .container { grid-template-columns: 1fr; } }
+    .card { background: var(--card); border: 1px solid #334155; border-radius: 14px; padding: 16px; }
+    h1 { margin: 0 0 6px; font-size: 20px; }
+    h2 { margin: 0 0 12px; font-size: 16px; color: #e2e8f0; }
+    .sub { color: var(--muted); font-size: 13px; margin-bottom: 16px; }
+    .airlines { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 12px; }
+    .btn {
+      border: 1px solid #475569; background: #0f172a; color: #f8fafc;
+      padding: 8px 10px; border-radius: 10px; cursor: pointer; font-size: 13px; font-weight: 600;
+    }
+    .btn:hover { border-color: #94a3b8; }
+    .btn.active { background: var(--primary); border-color: var(--accent); }
+    .btn.primary { background: var(--primary); border-color: var(--primary); }
+    .btn.danger { background: #b91c1c; border-color: #b91c1c; }
+    .hud {
+      position: relative; height: 270px; border-radius: 12px; overflow: hidden;
+      background: linear-gradient(180deg, #0c4a6e 0%, #38bdf8 55%, #1e293b 56%, #0f172a 100%);
+      border: 1px solid #475569; padding: 12px; margin-bottom: 12px;
+    }
+    .hud-info { display: flex; justify-content: space-between; font-family: Consolas, monospace; font-size: 13px; color: #e0f2fe; text-shadow: 0 1px 3px #000; }
+    .overlay-window {
+      position: absolute; right: 14px; top: 44px; width: 280px;
+      background: rgba(15, 23, 42, 0.94); border: 1px solid #475569;
+      border-radius: 14px; padding: 10px; box-shadow: 0 10px 25px rgba(0,0,0,0.5);
+    }
+    .overlay-header { display: flex; justify-content: space-between; align-items: center; font-size: 12px; font-weight: 700; margin-bottom: 6px; }
+    .overlay-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; margin-top: 8px; }
+    .overlay-grid button {
+      background: #334155; color: #fff; border: none; border-radius: 6px; padding: 6px 2px;
+      font-size: 11px; cursor: pointer;
+    }
+    .overlay-grid button.playing { background: var(--accent); }
+    .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+    .alt-display { font-size: 30px; font-weight: 800; color: #38bdf8; font-family: Consolas, monospace; }
+    input[type="range"] { width: 100%; margin: 10px 0; }
+    .rule-item, .log-item {
+      background: #0f172a; border: 1px solid #334155; border-radius: 10px; padding: 10px; margin-bottom: 8px; font-size: 13px;
+    }
+    .badge { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 700; }
+    .badge.fired { background: #14532d; color: #86efac; }
+    .badge.armed { background: #78350f; color: #fde68a; }
+    .badge.off { background: #334155; color: #cbd5e1; }
+    input[type="number"] {
+      width: 90px; background: #1e293b; color: #fff; border: 1px solid #475569; border-radius: 6px; padding: 4px 6px;
+    }
+    .status-bar {
+      background: #0f172a; border-left: 4px solid var(--accent); padding: 10px 12px; border-radius: 8px; margin-bottom: 12px; font-size: 13px;
+    }
+  </style>
+</head>
+<body>
+  <div style="max-width:1200px;margin:0 auto 14px;">
+    <h1>模擬飛行客艙語音助手 — Phase 1 規則與懸浮介面模擬器</h1>
+    <div class="sub">對照 RFS / Infinite Flight 飛行高度，即時驗證四大航空音檔命名、手動/自動切換與高度觸發規則（支援瀏覽器提示音）。</div>
+    <div id="statusBar" class="status-bar">就緒：請選擇航空公司、拖曳高度滑桿或點擊「一鍵全航段模擬」。</div>
+  </div>
+
+  <div class="container">
+    <div class="card">
+      <h2>1. 遊戲畫面懸浮視窗模擬 (Overlay Preview)</h2>
+      <div class="airlines" id="airlineButtons"></div>
+
+      <div class="hud">
+        <div class="hud-info">
+          <span id="hudGameInfo">RFS / Infinite Flight 模擬畫面</span>
+          <span id="hudAlt">ALT: 0 ft | LEVEL</span>
+        </div>
+
+        <div class="overlay-window" id="overlayWindow">
+          <div class="overlay-header">
+            <span id="overlayTitle">中華航空 (CAL)</span>
+            <span id="overlayAltBadge" style="color:#38bdf8;">0 ft</span>
+          </div>
+          <div class="row" style="justify-content:space-between;font-size:11px;">
+            <button class="btn" id="overlayModeBtn" style="padding:4px 8px;font-size:11px;">自動模式</button>
+            <div>
+              <button class="btn" onclick="stepAlt(-1000)" style="padding:4px 7px;font-size:11px;">-1K</button>
+              <button class="btn" onclick="stepAlt(1000)" style="padding:4px 7px;font-size:11px;">+1K</button>
+            </div>
+          </div>
+          <div class="overlay-grid" id="overlayGrid"></div>
+          <div id="overlayNowPlaying" style="margin-top:8px;font-size:11px;color:#cbd5e1;">待命中</div>
+        </div>
+      </div>
+
+      <h2>2. 高度與飛行階段模擬控制</h2>
+      <div class="row" style="justify-content:space-between;">
+        <div>
+          <div style="font-size:12px;color:var(--muted);">目前模擬高度</div>
+          <div class="alt-display" id="altDisplay">0 ft</div>
+        </div>
+        <div class="row">
+          <button class="btn" id="modeAutoBtn" onclick="setMode('AUTO')">高度自動模式</button>
+          <button class="btn" id="modeManualBtn" onclick="setMode('MANUAL')">手動模式</button>
+        </div>
+      </div>
+
+      <input type="range" id="altSlider" min="0" max="42000" step="100" value="0" />
+
+      <div class="row" style="margin-bottom:10px;">
+        <span style="font-size:12px;color:var(--muted);">預設測試點：</span>
+        <button class="btn" onclick="jumpAlt(0, 'LEVEL')">停機坪 0ft</button>
+        <button class="btn" onclick="jumpAlt(9500, 'CLIMBING')">9,500ft</button>
+        <button class="btn" onclick="jumpAlt(10500, 'CLIMBING')">10,500ft</button>
+        <button class="btn" onclick="jumpAlt(35000, 'LEVEL')">巡航 35,000ft</button>
+        <button class="btn" onclick="jumpAlt(17500, 'DESCENDING')">下降 17,500ft</button>
+        <button class="btn" onclick="jumpAlt(2800, 'DESCENDING')">進場 2,800ft</button>
+        <button class="btn" onclick="jumpAlt(20, 'DESCENDING')">接地 20ft</button>
+      </div>
+
+      <div class="row">
+        <button class="btn primary" id="demoBtn" onclick="toggleDemo()">一鍵全航段模擬 (0 → 32,000 → 0 ft)</button>
+        <button class="btn" onclick="resetLeg()">重置航段狀態</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>3. 高度觸發規則表（可即時修改閾值）</h2>
+      <div id="rulesContainer"></div>
+
+      <h2 style="margin-top:16px;">4. 觸發紀錄 (Event Log)</h2>
+      <div id="logContainer" style="max-height:240px;overflow-y:auto;"></div>
+    </div>
+  </div>
+
+  <script>
+    const AIRLINES = {
+      CHINA_AIRLINES: { code: "CAL", name: "中華航空", folder: "cal", primary: "#1B3B82", accent: "#E63973" },
+      EVA_AIR:        { code: "EVA", name: "長榮航空", folder: "eva", primary: "#006A3E", accent: "#FF7A00" },
+      STARLUX:        { code: "SJX", name: "星宇航空", folder: "sjx", primary: "#2B241D", accent: "#C59B5F" },
+      ANA:            { code: "ANA", name: "全日空",   folder: "ana", primary: "#00468C", accent: "#0099D8" }
+    };
+
+    const CATEGORIES = [
+      { key: "BOARDING", short: "登機", title: "登機歡迎廣播", suffix: "boarding.mp3" },
+      { key: "PUSHBACK", short: "後推", title: "後推與滑行語音", suffix: "pushback.mp3" },
+      { key: "SAFETY_BRIEFING", short: "安全", title: "航前安全簡報", suffix: "safety.mp3" },
+      { key: "CLIMB_10000", short: "爬升10K", title: "爬升 10,000 ft 廣播", suffix: "climb_10000.mp3" },
+      { key: "CRUISE", short: "巡航", title: "巡航平飛廣播", suffix: "cruise.mp3" },
+      { key: "DESCENT", short: "下降", title: "下降準備廣播", suffix: "descent.mp3" },
+      { key: "APPROACH", short: "進場", title: "進場降落前廣播", suffix: "approach.mp3" },
+      { key: "LANDING", short: "落地", title: "落地歡迎廣播", suffix: "landing.mp3" }
+    ];
+
+    let state = {
+      airline: "CHINA_AIRLINES",
+      mode: "AUTO",
+      altitude: 0,
+      trend: "LEVEL",
+      playingCategory: null,
+      triggered: new Set(),
+      logs: [],
+      demoTimer: null,
+      rules: [
+        { id: "rule_climb_10000", category: "CLIMB_10000", dir: "ASCENDING", target: 10000, hyst: 400, enabled: true },
+        { id: "rule_cruise",      category: "CRUISE",      dir: "ASCENDING", target: 25000, hyst: 500, enabled: true },
+        { id: "rule_descent",     category: "DESCENT",     dir: "DESCENDING", target: 18000, hyst: 500, enabled: true },
+        { id: "rule_approach",    category: "APPROACH",    dir: "DESCENDING", target: 3000,  hyst: 300, enabled: true },
+        { id: "rule_landing",     category: "LANDING",     dir: "DESCENDING", target: 50,    hyst: 50,  enabled: true }
+      ]
+    };
+
+    function playCabinChime() {
+      try {
+        const ctx = new (window.AudioContext || window.webkitAudioContext)();
+        [[659.25, 0], [523.25, 0.18]].forEach(([freq, delay]) => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = "sine";
+          osc.frequency.value = freq;
+          gain.gain.setValueAtTime(0.12, ctx.currentTime + delay);
+          gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + delay + 0.35);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(ctx.currentTime + delay);
+          osc.stop(ctx.currentTime + delay + 0.36);
+        });
+      } catch (_) {}
+    }
+
+    function triggerTrack(catKey, source) {
+      const al = AIRLINES[state.airline];
+      const cat = CATEGORIES.find(c => c.key === catKey);
+      const file = `${al.folder}_${cat.suffix}`;
+      state.playingCategory = catKey;
+      playCabinChime();
+      document.getElementById("statusBar").textContent = `[${source}] ${al.name} - ${cat.title} (${file})`;
+      document.getElementById("overlayNowPlaying").textContent = `播放中：${file}`;
+      state.logs.unshift({
+        time: new Date().toLocaleTimeString(),
+        airline: al.code,
+        title: cat.title,
+        file,
+        source,
+        alt: state.altitude
+      });
+      state.logs = state.logs.slice(0, 20);
+      render();
+    }
+
+    function updateAltitude(newAlt, explicitTrend = null) {
+      const prev = state.altitude;
+      newAlt = Math.max(0, Math.min(42000, newAlt));
+      const trend = explicitTrend || (newAlt > prev ? "CLIMBING" : newAlt < prev ? "DESCENDING" : state.trend);
+      state.altitude = newAlt;
+      state.trend = trend;
+
+      state.rules.forEach(rule => {
+        if (state.triggered.has(rule.id)) {
+          if (rule.dir === "ASCENDING" && newAlt < rule.target - rule.hyst) state.triggered.delete(rule.id);
+          if (rule.dir === "DESCENDING" && newAlt > rule.target + rule.hyst) state.triggered.delete(rule.id);
+        }
+      });
+
+      if (state.mode === "AUTO") {
+        const matches = state.rules.filter(rule => {
+          if (!rule.enabled || state.triggered.has(rule.id)) return false;
+          if (rule.dir === "ASCENDING") return (trend === "CLIMBING" || newAlt > prev) && prev < rule.target && newAlt >= rule.target;
+          if (rule.dir === "DESCENDING") return (trend === "DESCENDING" || newAlt < prev) && prev > rule.target && newAlt <= rule.target;
+          return false;
+        });
+        matches.forEach(rule => {
+          state.triggered.add(rule.id);
+          triggerTrack(rule.category, `自動 (${rule.dir === "ASCENDING" ? "爬升" : "下降"} ${rule.target}ft)`);
+        });
+      }
+      render();
+    }
+
+    function stepAlt(delta) { updateAltitude(state.altitude + delta); }
+    function jumpAlt(alt, trend) { updateAltitude(alt, trend); }
+    function setMode(m) { state.mode = m; render(); }
+    function selectAirline(key) {
+      state.airline = key;
+      const al = AIRLINES[key];
+      document.documentElement.style.setProperty("--primary", al.primary);
+      document.documentElement.style.setProperty("--accent", al.accent);
+      render();
+    }
+    function resetLeg() {
+      stopDemo();
+      state.altitude = 0;
+      state.trend = "LEVEL";
+      state.triggered.clear();
+      state.playingCategory = null;
+      document.getElementById("statusBar").textContent = "已重置航段狀態（0 ft，所有自動規則待命）";
+      render();
+    }
+    function stopDemo() {
+      if (state.demoTimer) { clearInterval(state.demoTimer); state.demoTimer = null; }
+    }
+    function toggleDemo() {
+      if (state.demoTimer) { stopDemo(); render(); return; }
+      resetLeg();
+      state.mode = "AUTO";
+      const profile = [
+        [0, "CLIMBING"], [4000, "CLIMBING"], [9500, "CLIMBING"], [10500, "CLIMBING"],
+        [20000, "CLIMBING"], [26000, "CLIMBING"], [32000, "LEVEL"],
+        [23000, "DESCENDING"], [17500, "DESCENDING"], [10000, "DESCENDING"],
+        [2800, "DESCENDING"], [500, "DESCENDING"], [20, "DESCENDING"]
+      ];
+      let idx = 0;
+      state.demoTimer = setInterval(() => {
+        if (idx >= profile.length) { stopDemo(); render(); return; }
+        const [alt, tr] = profile[idx++];
+        updateAltitude(alt, tr);
+      }, 900);
+      render();
+    }
+
+    document.getElementById("altSlider").addEventListener("input", e => updateAltitude(Number(e.target.value)));
+    document.getElementById("overlayModeBtn").addEventListener("click", () => {
+      setMode(state.mode === "AUTO" ? "MANUAL" : "AUTO");
+    });
+
+    function render() {
+      const al = AIRLINES[state.airline];
+      document.getElementById("airlineButtons").innerHTML = Object.entries(AIRLINES).map(([k, v]) =>
+        `<button class="btn ${k === state.airline ? "active" : ""}" onclick="selectAirline('${k}')">${v.name} (${v.code})</button>`
+      ).join("");
+
+      document.getElementById("overlayTitle").textContent = `${al.name} (${al.code})`;
+      document.getElementById("overlayAltBadge").textContent = `${state.altitude} ft`;
+      document.getElementById("hudAlt").textContent = `ALT: ${state.altitude} ft | ${state.trend}`;
+      document.getElementById("altDisplay").textContent = `${state.altitude.toLocaleString()} ft`;
+      document.getElementById("altSlider").value = state.altitude;
+
+      document.getElementById("modeAutoBtn").className = `btn ${state.mode === "AUTO" ? "active" : ""}`;
+      document.getElementById("modeManualBtn").className = `btn ${state.mode === "MANUAL" ? "active" : ""}`;
+      document.getElementById("overlayModeBtn").textContent = state.mode === "AUTO" ? "自動模式" : "手動模式";
+      document.getElementById("demoBtn").textContent = state.demoTimer ? "停止全航段模擬" : "一鍵全航段模擬 (0 → 32,000 → 0 ft)";
+
+      document.getElementById("overlayGrid").innerHTML = CATEGORIES.map(c =>
+        `<button class="${state.playingCategory === c.key ? "playing" : ""}" onclick="triggerTrack('${c.key}', '懸浮視窗手動')">${c.short}</button>`
+      ).join("");
+
+      document.getElementById("rulesContainer").innerHTML = state.rules.map((r, i) => {
+        const cat = CATEGORIES.find(c => c.key === r.category);
+        const fired = state.triggered.has(r.id);
+        const badge = !r.enabled ? `<span class="badge off">已停用</span>`
+          : fired ? `<span class="badge fired">已觸發</span>`
+          : `<span class="badge armed">待命中</span>`;
+        return `
+          <div class="rule-item">
+            <div class="row" style="justify-content:space-between;">
+              <strong>${cat.title}</strong>
+              ${badge}
+            </div>
+            <div class="row" style="margin-top:6px;justify-content:space-between;">
+              <span>條件：${r.dir === "ASCENDING" ? "爬升穿越" : "下降穿越"}
+                <input type="number" value="${r.target}" step="500" onchange="state.rules[${i}].target=Number(this.value)" /> ft
+              </span>
+              <span style="color:var(--muted);font-size:12px;">${al.folder}_${cat.suffix}</span>
+            </div>
+          </div>
+        `;
+      }).join("");
+
+      document.getElementById("logContainer").innerHTML = state.logs.length === 0
+        ? `<div style="color:var(--muted);font-size:13px;">尚無觸發紀錄。</div>`
+        : state.logs.map(l => `
+          <div class="log-item">
+            <div><strong>${l.airline}</strong> • ${l.title} <span style="color:var(--muted);">(${l.time})</span></div>
+            <div style="color:var(--muted);font-size:12px;">來源：${l.source} | 高度：${l.alt} ft | 音檔：${l.file}</div>
+          </div>
+        `).join("");
+    }
+    render();
+  </script>
+</body>
+</html>
