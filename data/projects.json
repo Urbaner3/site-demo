@@ -22,8 +22,8 @@
   },
   {
     "name": "render",
-    "title": "三色閱讀器面板",
-    "description": "三色閱讀器面板，頂端有放大縮小按鈕，可以切換顏色介面。",
+    "title": "閱讀器模板",
+    "description": "先輸入文字或上傳檔案，再顯示閱讀面板；支援字級、三主題、字體、進度條與段落跳轉。",
     "path": "pages/render.html",
     "created": "2026-12-08"
   }
